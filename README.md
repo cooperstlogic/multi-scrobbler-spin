@@ -1,3 +1,44 @@
+> [!NOTE]
+> **This is a fork of [multi-scrobbler](https://github.com/FoxxMD/multi-scrobbler)**, maintained for [spin](https://spin.logicshop.press), a self-hosted listening history site. It's temporary: once upstream fixes the bug below, spin goes back to the official image. The original README follows below the line.
+
+# multi-scrobbler-spin
+
+## Why fork
+
+Spotify's recently-played history stamps each play when it ended and counts any segment of about 30 seconds as a play. multi-scrobbler checks that history every 15 minutes to catch plays its live tracking missed, and its duplicate check only matches a history play that falls inside the live play's own start-to-end window ([#709](https://github.com/FoxxMD/multi-scrobbler/issues/709)). Listens that were paused for a long time or restarted land outside that window, so they were scrobbled twice. Reported upstream as [#828](https://github.com/FoxxMD/multi-scrobbler/issues/828).
+
+## What's different from multi-scrobbler 0.21.4
+
+One fix, on the `spin` branch. For a Spotify history play that the regular comparison didn't match, it's a duplicate when:
+
+- **Resumed after a long pause:** the play before it is the same track, was tracked live, stopped part way, and the history hasn't reported it yet.
+- **Restart or replay fragment:** it ended less than the scrobble threshold (half the track, at most 4 minutes) after the previous play of the same track.
+- **Fragment before a restart:** the same track is still playing and started before this history play ended.
+
+A real back-to-back replay still counts. The rules are in [`src/backend/utils/HistoryPlayDupes.ts`](src/backend/utils/HistoryPlayDupes.ts), with tests built from real plays in [`src/backend/tests/spotify/historyPlayDupes.test.ts`](src/backend/tests/spotify/historyPlayDupes.test.ts). Duped plays show the rule that matched in their events on the dashboard.
+
+**What hasn't changed:** configuration, the database and everything else. Switching between this fork and the official image works in either direction.
+
+## Branches
+
+- `spin`: the latest release tag plus the fix, rebased onto each new release. Builds are tagged `<release>-spin.N`.
+- `master`: mirrors upstream.
+
+## Using it
+
+There's no published image; build your own:
+
+```bash
+git clone -b spin https://github.com/cooperstlogic/multi-scrobbler-spin && cd multi-scrobbler-spin
+docker build --build-arg APP_BUILD_VERSION=0.21.4-spin.1 -t multi-scrobbler-spin .
+```
+
+Run it exactly like multi-scrobbler; see the original instructions below and [docs.multi-scrobbler.app](https://docs.multi-scrobbler.app).
+
+Issues with the fix belong in [#828](https://github.com/FoxxMD/multi-scrobbler/issues/828); anything else about multi-scrobbler belongs [upstream](https://github.com/FoxxMD/multi-scrobbler/issues). multi-scrobbler is by [FoxxMD](https://github.com/FoxxMD) under the [MIT license](LICENSE); this fork keeps that license.
+
+---
+
 # multi-scrobbler
 
 [![Latest Release](https://img.shields.io/github/v/release/foxxmd/multi-scrobbler)](https://github.com/FoxxMD/multi-scrobbler/releases)
