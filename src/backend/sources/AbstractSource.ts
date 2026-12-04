@@ -46,6 +46,7 @@ import { AsyncTask, SimpleIntervalJob } from 'toad-scheduler';
 import { COMPONENT_STATE, type ComponentSourceApiJson, type ComponentState } from '../../core/Api.ts';
 import type { PlayWith } from '../common/database/drizzle/drizzleTypes.ts';
 import { PLAY_EVENT_TYPE, type PlayEvent } from '../../core/PlayEvent.ts';
+import type { HistoryPlayDuplicate } from "../utils/HistoryPlayDupes.ts";
 import { dupeCheckToPlayEvent, queueCompletionStateToPlayEvent, stateChangeToPlayEvent, transformToPlayEvent } from '../common/database/drizzle/entityUtils.ts';
 import type { PlayProcessingResult } from '../common/infrastructure/PlayProcessing.ts';
 import { PlayProcessingError } from '../common/errors/PlayProcessingError.ts';
@@ -496,6 +497,14 @@ export default abstract class AbstractSource extends AbstractComponent implement
         //     return matchResults.closestMatchedPlay;
         // }
         // return undefined;
+    }
+
+    /**
+     * Extra duplicate check for backlog plays that did not match any recent Play by the regular comparison.
+     * Sources whose history only reports when a play ended (IE Spotify) override this, see HistoryPlayDupes.ts
+     * */
+    protected async existingHistoryDuplicate(play: PlayObject): Promise<HistoryPlayDuplicate | undefined> {
+        return undefined;
     }
 
     /** Forward Plays to Clients. Plays should already be postCompare transformed */
@@ -1058,6 +1067,13 @@ export default abstract class AbstractSource extends AbstractComponent implement
                     events.push(dupeCheckToPlayEvent({...matchRes, createdAt: dayjs().toISOString()}));
                     if (matchRes.match) {
                         existing = matchRes.closestMatchedPlay as PlayObject;
+                    } else if (preCompared.meta.parsedFrom === PARSED_FROM.backlog) {
+                        const historyDupe = await this.existingHistoryDuplicate({...preCompared, id: playEntity.id, uid: playEntity.uid});
+                        if (historyDupe !== undefined) {
+                            events.push(dupeCheckToPlayEvent({match: true, reason: historyDupe.reason, createdAt: dayjs().toISOString()}));
+                            logger.verbose(`Duped by history rules => ${historyDupe.reason}`);
+                            existing = historyDupe.match;
+                        }
                     }
                 }
             }

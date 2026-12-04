@@ -44,6 +44,7 @@ import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
 import { createGetScrobblesForTimeRangeFunc } from "../utils/ListenFetchUtils.ts";
 import { AuthError, SimpleError } from "../common/errors/MSErrors.ts";
 import { AsyncTask, SimpleIntervalJob } from "toad-scheduler";
+import { findHistoryPlayDuplicate, type HistoryPlayDuplicate } from "../utils/HistoryPlayDupes.ts";
 
 const scopes = ['user-read-recently-played', 'user-read-currently-playing', 'user-read-playback-state', 'user-read-playback-position'];
 
@@ -699,6 +700,23 @@ export default class SpotifySource extends MemoryPositionalSource implements Pag
     }
 
     protected getBackloggedPlays = async (options: RecentlyPlayedOptions = {}) => await this.getPlayHistory({formatted: true, ...options})
+
+    /**
+     * Spotify's recently-played history stamps each play when it ended and counts any ~30s segment as a play,
+     * so a listen that was paused for a long time or restarted can show up again outside the live play's window.
+     * */
+    protected async existingHistoryDuplicate(play: PlayObject): Promise<HistoryPlayDuplicate | undefined> {
+        const discovered = (await this.getRecentlyDiscoveredPlays()) ?? [];
+        const recent = (await this.getRecentPlays()) ?? [];
+        const current: PlayObject[] = [];
+        for(const player of this.players.values()) {
+            const played = player.getPlayedObject();
+            if(played !== undefined) {
+                current.push(played);
+            }
+        }
+        return findHistoryPlayDuplicate(play, {discovered, recent, current});
+    }
 }
 
 /**
