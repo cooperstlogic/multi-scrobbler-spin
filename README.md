@@ -24,6 +24,8 @@ A real back-to-back replay still counts. The rules are in [`src/backend/utils/Hi
 - `spin`: the latest release tag plus the fix, rebased onto each new release (so it is force-pushed). Builds are tagged `<release>-spin.N`. The `spin tests` workflow runs the test suite on every push.
 - `master`: mirrors upstream.
 
+Dependency updates arrive with upstream releases, so Dependabot is off here, and the inherited workflows that publish images and docs are disabled.
+
 ## Using it
 
 There's no published image; build your own:
