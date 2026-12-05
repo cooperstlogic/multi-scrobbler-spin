@@ -115,7 +115,7 @@
     "fixed-size-list": "^0.3.0",
     "flat-cache": "^6.1.13",
     "formidable": "^3.5",
-    "glob": "^11.1.0",
+    "glob": "^14.0.6",
     "google-auth-library": "^9.15.0",
     "gotify": "^1.1.0",
     "http-cookie-agent": "^7.0.1",
