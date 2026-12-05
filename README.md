@@ -1,5 +1,5 @@
 > [!NOTE]
-> **This is a fork of [multi-scrobbler](https://github.com/FoxxMD/multi-scrobbler)**, maintained for [spin](https://spin.logicshop.press), a self-hosted listening history site. It's temporary: once upstream fixes the bug below, spin goes back to the official image. The original README follows below the line.
+> **This is a fork of [multi-scrobbler](https://github.com/FoxxMD/multi-scrobbler)**, maintained for [spin](https://spin.logicshop.press), a self-hosted listening history site. It carries one fix, rebased onto each upstream release, for as long as upstream doesn't have it; once it does, spin goes back to the official image. The original README follows below the line.
 
 # multi-scrobbler-spin
 
@@ -21,7 +21,7 @@ A real back-to-back replay still counts. The rules are in [`src/backend/utils/Hi
 
 ## Branches
 
-- `spin`: the latest release tag plus the fix, rebased onto each new release. Builds are tagged `<release>-spin.N`.
+- `spin`: the latest release tag plus the fix, rebased onto each new release (so it is force-pushed). Builds are tagged `<release>-spin.N`. The `spin tests` workflow runs the test suite on every push.
 - `master`: mirrors upstream.
 
 ## Using it
