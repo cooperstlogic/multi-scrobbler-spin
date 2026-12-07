@@ -1,5 +1,5 @@
 > [!NOTE]
-> **This is a fork of [multi-scrobbler](https://github.com/FoxxMD/multi-scrobbler)**, maintained for [spin](https://spin.logicshop.press), a self-hosted listening history site. It carries one fix, rebased onto each upstream release, for as long as upstream doesn't have it; once it does, spin goes back to the official image. The original README follows below the line.
+> **This is a fork of [multi-scrobbler](https://github.com/FoxxMD/multi-scrobbler)**, maintained for [spin](https://spin.logicshop.press), a self-hosted listening history site. It carries one fix plus security patches to its dependencies, rebased onto each upstream release, for as long as upstream doesn't have it; once it does, spin goes back to the official image. The original README follows below the line.
 
 # multi-scrobbler-spin
 
@@ -17,6 +17,8 @@ One fix, on the `spin` branch. For a Spotify history play that the regular compa
 
 A real back-to-back replay still counts. The rules are in [`src/backend/utils/HistoryPlayDupes.ts`](src/backend/utils/HistoryPlayDupes.ts), with tests built from real plays in [`src/backend/tests/spotify/historyPlayDupes.test.ts`](src/backend/tests/spotify/historyPlayDupes.test.ts). Duped plays show the rule that matched in their events on the dashboard.
 
+**Dependency security fixes:** the fork patches vulnerable runtime dependencies itself rather than waiting for an upstream release (2026-12-06, in `0.21.4-spin.2`): `cross-spawn`, `ws`, `glob` and `uuid` (in `gaxios`) bumped, and `overrides` that move `gotify` to `got` 11.8.6 and `dbus-ts` to `xml2js` 0.6.2. Still open: `zod` 3 inside `@foxxmd/chromecast-client` (needs a new release of that package) and `uuid` in `kodi-api`'s dependencies, which only use v1/v4 and not the code path the advisory covers.
+
 **What hasn't changed:** configuration, the database and everything else. Switching between this fork and the official image works in either direction.
 
 ## Branches
@@ -24,7 +26,7 @@ A real back-to-back replay still counts. The rules are in [`src/backend/utils/Hi
 - `spin`: the latest release tag plus the fix, rebased onto each new release (so it is force-pushed). Builds are tagged `<release>-spin.N`. The `spin tests` workflow runs the test suite on every push.
 - `master`: mirrors upstream.
 
-Dependency updates arrive with upstream releases, so Dependabot is off here, and the inherited workflows that publish images and docs are disabled.
+Dependabot alerts and security-fix PRs are on; routine version updates are not (they arrive with upstream releases). Each rebase drops the fork's dependency bumps that the new release already covers. The inherited workflows that publish images and docs are disabled.
 
 ## Using it
 
