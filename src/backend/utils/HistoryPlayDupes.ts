@@ -16,6 +16,13 @@ import type { PlayObject } from "../../core/PlaySchema.ts";
  *    which the live player rightly did not scrobble because it was below the threshold.
  * 3. Fragment from just before a restart of the track that is *still playing*: the history entry ended after
  *    the current live play of the same track had already started.
+ * 4. First part of a listen the live player only saw the end of: the track was paused (or moved to another device),
+ *    Spotify logged the part heard so far, and the live player first saw the track when it resumed part way through.
+ *    The history entry ends before that live play, which is the next play and was first seen well into the track.
+ *
+ * When a paused listen is later resumed, Spotify can log it more than once: a fragment some minutes into the pause
+ * (inside the live play's start-to-end window, so the regular comparison dupes it) and another when the rest is played.
+ * Only a history play ending *after* the live play's window counts as the end of that listen.
  * */
 
 export interface HistoryPlayDuplicate {
@@ -37,10 +44,14 @@ export interface HistoryPlayDuplicateOptions {
     resumeWindow?: number
     /** History entry must end at least this many seconds after the current play's inferred start for the "still playing" rule. Default 5s */
     currentPlaySlack?: number
+    /** A live play first seen at least this many seconds into the track is a resumed listen for the "first part" rule. Default 30s, the shortest play Spotify's history counts */
+    resumedPosition?: number
 }
 
 const SCROBBLE_THRESHOLD_PERCENT = 0.5;
 const SCROBBLE_THRESHOLD_MAX = 240;
+/** A live play that last reported a position more than this many seconds before the end of the track stopped part way */
+const INCOMPLETE_SLACK = 15;
 
 const asDate = (d: unknown): Dayjs | undefined => {
     if(d === undefined || d === null) {
@@ -87,7 +98,8 @@ export const isIncompleteLivePlay = (play: PlayObject): boolean => {
     }
     const lastPosition = listenRanges.length > 0 ? listenRanges[listenRanges.length - 1].end?.position : undefined;
     if(lastPosition !== undefined) {
-        return (duration - lastPosition) > Math.max(10, duration * 0.05);
+        // a fixed slack: a percentage let a pause 20s before the end of an 8 minute track count as finished
+        return (duration - lastPosition) > INCOMPLETE_SLACK;
     }
     return listenedFor < duration * 0.9;
 }
@@ -105,6 +117,16 @@ export const inferredStartDate = (play: PlayObject): Dayjs | undefined => {
     return asDate(play.data.playDate);
 }
 
+/** The position the live play was first seen at, if it has listen ranges */
+export const firstSeenPosition = (play: PlayObject): number | undefined => {
+    const ranges = play.data.listenRanges ?? [];
+    return ranges.length > 0 ? ranges[0].start?.position : undefined;
+}
+
+const isLivePlay = (play: PlayObject): boolean => (play.data.listenRanges ?? []).length > 0;
+
+const isHistoryPlay = (play: PlayObject): boolean => play.meta?.parsedFrom === PARSED_FROM.backlog;
+
 const fmt = (d: Dayjs) => d.toISOString();
 
 /**
@@ -114,6 +136,7 @@ export const findHistoryPlayDuplicate = (candidate: PlayObject, context: History
     const {
         resumeWindow = 60 * 60 * 12,
         currentPlaySlack = 5,
+        resumedPosition = 30,
     } = options;
     const {
         discovered,
@@ -144,11 +167,57 @@ export const findHistoryPlayDuplicate = (candidate: PlayObject, context: History
         }
     }
 
+    const isCandidate = (p: PlayObject) => p === candidate || (candidate.id !== undefined && p.id === candidate.id);
+
+    // 4. the next live play is the same track, first seen well into it: this is the part heard before a pause or device change
+    const resumedLater = (live: PlayObject): string | undefined => {
+        if(!isLivePlay(live) || !isSameTrack(live, candidate)) {
+            return undefined;
+        }
+        const position = firstSeenPosition(live);
+        const liveStart = inferredStartDate(live);
+        if(position === undefined || position < resumedPosition || liveStart === undefined) {
+            return undefined;
+        }
+        const firstSeen = liveStart.add(position * 1000, 'ms');
+        if(!candidateEnd.isBefore(firstSeen) || firstSeen.diff(candidateEnd, 'ms') / 1000 > resumeWindow) {
+            return undefined;
+        }
+        return `History play ended (${fmt(candidateEnd)}) before the next Play of the same track, which was first seen ${position.toFixed(0)}s into the track (${fmt(firstSeen)}), so it is the part heard before that listen was paused`;
+    }
+    for(const live of current) {
+        const reason = resumedLater(live);
+        if(reason !== undefined) {
+            return {match: live, reason};
+        }
+    }
+    let next: PlayObject | undefined;
+    let nextEnd: Dayjs | undefined;
+    for(const p of discovered) {
+        if(isCandidate(p)) {
+            continue;
+        }
+        const end = playEndDate(p);
+        if(end === undefined || !end.isAfter(candidateEnd)) {
+            continue;
+        }
+        if(nextEnd === undefined || end.isBefore(nextEnd)) {
+            next = p;
+            nextEnd = end;
+        }
+    }
+    if(next !== undefined) {
+        const reason = resumedLater(next);
+        if(reason !== undefined) {
+            return {match: next, reason};
+        }
+    }
+
     // the play discovered immediately before this one
     let previous: PlayObject | undefined;
     let previousEnd: Dayjs | undefined;
     for(const p of discovered) {
-        if(candidate.id !== undefined && p.id === candidate.id) {
+        if(isCandidate(p)) {
             continue;
         }
         const end = playEndDate(p);
@@ -164,29 +233,41 @@ export const findHistoryPlayDuplicate = (candidate: PlayObject, context: History
         return undefined;
     }
 
-    const gap = candidateEnd.diff(previousEnd, 'ms') / 1000;
+    // history plays of the same track after the previous play's window, including ones already duped
+    const laterHistory = recent.filter(p => isHistoryPlay(p)
+        && !isCandidate(p)
+        && isSameTrack(p, candidate)
+        && (() => {
+            const end = playEndDate(p);
+            return end !== undefined && end.isAfter(previousEnd) && end.isBefore(candidateEnd);
+        })());
 
     // 2. too short after the previous play of the same track to be a second listen
     if(duration !== undefined && duration > 0) {
         const threshold = scrobbleThreshold(duration);
-        if(gap < threshold) {
+        let latest = previous;
+        let latestEnd = previousEnd;
+        for(const p of laterHistory) {
+            const end = playEndDate(p);
+            if(end.isAfter(latestEnd)) {
+                latest = p;
+                latestEnd = end;
+            }
+        }
+        const sinceLatest = candidateEnd.diff(latestEnd, 'ms') / 1000;
+        if(sinceLatest < threshold) {
             return {
-                match: previous,
-                reason: `History play ended ${gap.toFixed(0)}s after the previous Play of the same track, less than the scrobble threshold (${threshold.toFixed(0)}s), so it cannot be a second listen`
+                match: latest,
+                reason: `History play ended ${sinceLatest.toFixed(0)}s after the previous Play of the same track, less than the scrobble threshold (${threshold.toFixed(0)}s), so it cannot be a second listen`
             };
         }
     }
 
-    // 1. previous live play stopped part way (paused) and nothing in the history has reported its end yet
+    const gap = candidateEnd.diff(previousEnd, 'ms') / 1000;
+
+    // 1. previous live play stopped part way (paused) and no history play after its window has reported its end yet
     if(gap <= resumeWindow && isIncompleteLivePlay(previous)) {
-        const previousStart = asDate(previous.data.playDate) ?? previousEnd;
-        const alreadyReported = recent.some(p => p.meta?.parsedFrom === PARSED_FROM.backlog
-            && (candidate.id === undefined || p.id !== candidate.id)
-            && isSameTrack(p, candidate)
-            && (() => {
-                const end = playEndDate(p);
-                return end !== undefined && !end.isBefore(previousStart) && end.isBefore(candidateEnd);
-            })());
+        const alreadyReported = laterHistory.length > 0;
         if(!alreadyReported) {
             return {
                 match: previous,

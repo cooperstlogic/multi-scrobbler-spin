@@ -46,6 +46,10 @@ const greenOnions = track('Green Onions', "Booker T. & The MG's", 172.613, 'go')
 const goneOff = track('Gone Off', 'Dinosaur Jr.', 213.125, 'goneoff');
 const couldHappen = track('It Could Happen To You', 'Keith Jarrett Trio', 698.16, 'ichty');
 const other = track('Clam Along', 'Someone Else', 288, 'other');
+const groundAbove = track('The Ground Above', 'Beth Orton', 514.479, 'ga');
+const waiting = track('Waiting', 'Beth Orton', 278.24, 'waiting');
+const loveYouRight = track('Love You Right', 'Beth Orton', 304.573, 'lyr');
+const cigaretteCurls = track('Cigarette Curls', 'Beth Orton', 401.92, 'cc');
 
 describe('Spotify history play duplicates', function () {
 
@@ -65,11 +69,47 @@ describe('Spotify history play duplicates', function () {
             expect(res?.match).to.equal(live);
         });
 
-        it('does not match once history already reported the paused play, so a later replay counts (Gone Off 09:11 then 10:49)', function () {
+        it('matches the second part of a paused play that also left a fragment inside its window (Love You Right)', function () {
+            // paused at 269 of 305s, a history fragment 9 minutes into the pause (duped, inside the window), the last 36s finished at 12:30:29
+            const live = livePlay(loveYouRight, '2026-12-05T11:56:18-08:00', '2026-12-05T12:11:16-08:00', [['2026-12-05T11:56:18-08:00', 1, '2026-12-05T12:00:46-08:00', 269]], 267.823);
+            const fragment = historyPlay(loveYouRight, '2026-12-05T12:09:47-08:00');
+            const candidate = historyPlay(loveYouRight, '2026-12-05T12:30:29-08:00');
+            const res = findHistoryPlayDuplicate(candidate, {discovered: [live], recent: [live, fragment]});
+            expect(res?.match).to.equal(live);
+        });
+
+        it('matches both history plays of a paused play resumed later (Gone Off 10:49 and 10:50)', function () {
+            // paused at 134 of 213s, fragment at 09:09:41 inside the window; resumed ~10:48:42, the next track started 10:50:02
             const live = livePlay(goneOff, '2026-12-02T08:58:23-08:00', '2026-12-02T09:11:06-08:00', [['2026-12-02T08:58:23-08:00', 1, '2026-12-02T09:00:36-08:00', 134.557]], 133.557);
-            const reported = historyPlay(goneOff, '2026-12-02T09:09:41-08:00');
-            const candidate = historyPlay(goneOff, '2026-12-02T10:49:02-08:00');
-            const res = findHistoryPlayDuplicate(candidate, {discovered: [live], recent: [live, reported]});
+            const fragment = historyPlay(goneOff, '2026-12-02T09:09:41-08:00');
+            const first = historyPlay(goneOff, '2026-12-02T10:49:02-08:00');
+            expect(findHistoryPlayDuplicate(first, {discovered: [live], recent: [live, fragment]})?.match).to.equal(live);
+            const second = historyPlay(goneOff, '2026-12-02T10:50:01-08:00');
+            expect(findHistoryPlayDuplicate(second, {discovered: [live], recent: [live, fragment, first]})?.match).to.equal(first);
+        });
+
+        it('does not match once a history play after the window reported the paused play, so a later replay counts', function () {
+            const live = livePlay(goneOff, '2026-12-02T08:58:23-08:00', '2026-12-02T09:11:06-08:00', [['2026-12-02T08:58:23-08:00', 1, '2026-12-02T09:00:36-08:00', 134.557]], 133.557);
+            const resumed = historyPlay(goneOff, '2026-12-02T10:50:01-08:00');
+            const candidate = historyPlay(goneOff, '2026-12-02T11:30:00-08:00');
+            const res = findHistoryPlayDuplicate(candidate, {discovered: [live], recent: [live, resumed]});
+            expect(res).to.be.undefined;
+        });
+
+        it('matches when the live play stopped 20s before the end of a long track (The Ground Above)', function () {
+            const live = livePlay(groundAbove, '2026-12-05T08:25:30-08:00', '2026-12-05T08:36:50-08:00', [
+                ['2026-12-05T08:25:30-08:00', 7, '2026-12-05T08:28:56-08:00', 213],
+                ['2026-12-05T08:29:27-08:00', 226, '2026-12-05T08:33:55-08:00', 494],
+            ], 474.479);
+            const candidate = historyPlay(groundAbove, '2026-12-05T08:50:17-08:00');
+            const res = findHistoryPlayDuplicate(candidate, {discovered: [live], recent: [live]});
+            expect(res?.match).to.equal(live);
+        });
+
+        it('does not match a replay after a live play that stopped within a few seconds of the end', function () {
+            const live = livePlay(groundAbove, '2026-12-05T08:25:30-08:00', '2026-12-05T08:34:10-08:00', [['2026-12-05T08:25:30-08:00', 7, '2026-12-05T08:34:05-08:00', 505]]);
+            const candidate = historyPlay(groundAbove, '2026-12-05T08:50:17-08:00');
+            const res = findHistoryPlayDuplicate(candidate, {discovered: [live], recent: [live]});
             expect(res).to.be.undefined;
         });
 
@@ -141,6 +181,42 @@ describe('Spotify history play duplicates', function () {
             const current = livePlay(other, '2026-12-02T12:15:10-08:00', '2026-12-02T12:15:38-08:00', [['2026-12-02T12:15:10-08:00', 28, '2026-12-02T12:15:38-08:00', 56]]);
             const candidate = historyPlay(couldHappen, '2026-12-02T12:14:53-08:00');
             const res = findHistoryPlayDuplicate(candidate, {discovered: [], recent: [], current: [current]});
+            expect(res).to.be.undefined;
+        });
+    });
+
+    describe('First part of a listen resumed later', function () {
+
+        // paused at ~125s on one device; resumed on another at 11:42:31 from 125s and finished
+        const resumed = () => livePlay(waiting, '2026-12-05T11:42:31-08:00', '2026-12-05T11:45:05-08:00', [['2026-12-05T11:42:31-08:00', 125, '2026-12-05T11:45:03-08:00', 278]], 153.468);
+
+        it('matches a history play ending before the next live play of the same track, first seen part way (Waiting)', function () {
+            const earlier = historyPlay(cigaretteCurls, '2026-12-05T09:30:05-08:00');
+            const live = resumed();
+            const candidate = historyPlay(waiting, '2026-12-05T10:00:39-08:00');
+            const res = findHistoryPlayDuplicate(candidate, {discovered: [earlier, live], recent: [earlier, live]});
+            expect(res?.match).to.equal(live);
+        });
+
+        it('matches while the resumed play is still playing', function () {
+            const live = resumed();
+            const candidate = historyPlay(waiting, '2026-12-05T10:00:39-08:00');
+            const res = findHistoryPlayDuplicate(candidate, {discovered: [], recent: [], current: [live]});
+            expect(res?.match).to.equal(live);
+        });
+
+        it('does not match when the next live play started from the beginning', function () {
+            const live = livePlay(waiting, '2026-12-05T11:40:30-08:00', '2026-12-05T11:45:05-08:00', [['2026-12-05T11:40:30-08:00', 3, '2026-12-05T11:45:03-08:00', 278]]);
+            const candidate = historyPlay(waiting, '2026-12-05T10:00:39-08:00');
+            const res = findHistoryPlayDuplicate(candidate, {discovered: [live], recent: [live]});
+            expect(res).to.be.undefined;
+        });
+
+        it('does not match when another track was discovered in between', function () {
+            const between = livePlay(other, '2026-12-05T10:30:00-08:00', '2026-12-05T10:34:48-08:00', [['2026-12-05T10:30:00-08:00', 0, '2026-12-05T10:34:48-08:00', 288]]);
+            const live = resumed();
+            const candidate = historyPlay(waiting, '2026-12-05T10:00:39-08:00');
+            const res = findHistoryPlayDuplicate(candidate, {discovered: [between, live], recent: [between, live]});
             expect(res).to.be.undefined;
         });
     });
