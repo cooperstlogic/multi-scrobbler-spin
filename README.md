@@ -24,8 +24,9 @@ A real back-to-back replay still counts. The rules are in [`src/backend/utils/Hi
 
 ## Branches
 
-- `spin`: the latest release tag plus the fix, rebased onto each new release (so it is force-pushed). Builds are tagged `<release>-spin.N`. The `spin tests` workflow runs the test suite on every push.
-- `master`: mirrors upstream.
+- `spin`: the latest release tag plus the fix. Builds are tagged `<release>-spin.N`. Protected (since 2026-12-06): changes land through pull requests (squash or rebase, linear history), and both `spin tests` checks must pass: `Test` (the test suite) and `Docker image builds` (the full image, which also type-checks the backend and builds the web UI). Force-pushes and deletion are blocked.
+- New upstream releases are the exception: `spin` is rebased onto the new release tag. The rebase is tested on a branch first; then the `spin` ruleset is switched off for the one force-push and switched straight back on.
+- `master`: mirrors upstream (no force-pushes or deletion). Tags can't be moved or deleted.
 
 Dependabot alerts and security-fix PRs are on; routine version updates are not (they arrive with upstream releases). Each rebase drops the fork's dependency bumps that the new release already covers. The inherited workflows that publish images and docs are disabled.
 
