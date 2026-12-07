@@ -506,7 +506,7 @@ export const generateNormalHttpUrl = () => {
     const g = faker.helpers.arrayElement([
         () => faker.internet.url(),
         () => faker.internet.domainName(),
-        () => `${faker.word.noun({length :1})}:${faker.helpers.arrayElement([443,80,faker.internet.port()])}`
+        () => `${faker.string.alpha({length: 1, casing: 'lower'})}:${faker.helpers.arrayElement([443,80,faker.internet.port()])}`
     ]);
     return g();
 }
@@ -518,7 +518,7 @@ export const generateNormalWSUrl = () => {
             protocol: faker.helpers.arrayElement(['ws','wss', faker.internet.protocol()])
         }),
         () => faker.internet.domainName(),
-        () => `${faker.word.noun({length :1})}:${faker.helpers.arrayElement([443,80,faker.internet.port()])}`
+        () => `${faker.string.alpha({length: 1, casing: 'lower'})}:${faker.helpers.arrayElement([443,80,faker.internet.port()])}`
     ])
     return g();
 }
