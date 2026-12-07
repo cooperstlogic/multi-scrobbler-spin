@@ -249,7 +249,7 @@ export const findHistoryPlayDuplicate = (candidate: PlayObject, context: History
         let latestEnd = previousEnd;
         for(const p of laterHistory) {
             const end = playEndDate(p);
-            if(end.isAfter(latestEnd)) {
+            if(end !== undefined && end.isAfter(latestEnd)) {
                 latest = p;
                 latestEnd = end;
             }
