@@ -1,0 +1,35 @@
+diff --git a/node_modules/rpc-websocket-client/dist/lib/rpc-websocket-client.js b/node_modules/rpc-websocket-client/dist/lib/rpc-websocket-client.js
+index a49486c..c399db6 100755
+--- a/node_modules/rpc-websocket-client/dist/lib/rpc-websocket-client.js
++++ b/node_modules/rpc-websocket-client/dist/lib/rpc-websocket-client.js
+@@ -1,6 +1,6 @@
+ "use strict";
+ Object.defineProperty(exports, "__esModule", { value: true });
+-var v1 = require('uuid/v1');
++var v1 = require("uuid").v1;
+ var WebSocket = require('isomorphic-ws');
+ var RpcVersions;
+ (function (RpcVersions) {
+diff --git a/node_modules/rpc-websocket-client/dist/rpc-websocket-client.es5.js b/node_modules/rpc-websocket-client/dist/rpc-websocket-client.es5.js
+index 6831c9e..8d4ffb7 100755
+--- a/node_modules/rpc-websocket-client/dist/rpc-websocket-client.es5.js
++++ b/node_modules/rpc-websocket-client/dist/rpc-websocket-client.es5.js
+@@ -1,4 +1,4 @@
+-var v1 = require('uuid/v1');
++var v1 = require("uuid").v1;
+ var WebSocket = require('isomorphic-ws');
+ var RpcVersions;
+ (function (RpcVersions) {
+diff --git a/node_modules/rpc-websocket-client/dist/rpc-websocket-client.umd.js b/node_modules/rpc-websocket-client/dist/rpc-websocket-client.umd.js
+index 438dc3a..4fb2cd2 100755
+--- a/node_modules/rpc-websocket-client/dist/rpc-websocket-client.umd.js
++++ b/node_modules/rpc-websocket-client/dist/rpc-websocket-client.umd.js
+@@ -4,7 +4,7 @@
+     (factory((global.rpcWebsocketClient = {})));
+ }(this, (function (exports) { 'use strict';
+ 
+-    var v1 = require('uuid/v1');
++    var v1 = require("uuid").v1;
+     var WebSocket = require('isomorphic-ws');
+     (function (RpcVersions) {
+         RpcVersions["RPC_VERSION"] = "2.0";

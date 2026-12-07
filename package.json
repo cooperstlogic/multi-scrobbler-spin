@@ -295,6 +295,19 @@
     "@joshwooding/vite-plugin-react-docgen-typescript": {
       "glob": "$glob",
       "minimatch": "^11.0.10"
+    },
+    "kodi-api": {
+      "uuid": "^11.1.1"
+    },
+    "rpc-websocket-client": {
+      "uuid": "^11.1.1"
+    },
+    "@foxxmd/chromecast-client": {
+      "zod": "$zod",
+      "zod-validation-error": "^5.0.0"
+    },
+    "@chakra-ui/cli": {
+      "zod": "$zod"
     }
   },
   "msw": {
