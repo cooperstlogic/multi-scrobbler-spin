@@ -17,7 +17,7 @@ One fix, on the `spin` branch. For a Spotify history play that the regular compa
 
 A real back-to-back replay still counts. The rules are in [`src/backend/utils/HistoryPlayDupes.ts`](src/backend/utils/HistoryPlayDupes.ts), with tests built from real plays in [`src/backend/tests/spotify/historyPlayDupes.test.ts`](src/backend/tests/spotify/historyPlayDupes.test.ts). Duped plays show the rule that matched in their events on the dashboard.
 
-**Dependency security fixes:** the fork patches vulnerable runtime dependencies itself rather than waiting for an upstream release (2026-12-06, in `0.21.4-spin.2`): `cross-spawn`, `ws`, `glob` and `uuid` (in `gaxios`) bumped, and `overrides` that move `gotify` to `got` 11.8.6 and `dbus-ts` to `xml2js` 0.6.2. Still open: `zod` 3 inside `@foxxmd/chromecast-client` (needs a new release of that package) and `uuid` in `kodi-api`'s dependencies, which only use v1/v4 and not the code path the advisory covers.
+**Dependency security fixes:** the fork patches vulnerable runtime dependencies itself rather than waiting for an upstream release (2026-12-06, in `0.21.4-spin.2`): `cross-spawn`, `ws` and `glob` bumped, `gaxios` held at 6.3.0 (the last version before it pulled in a vulnerable `uuid`), and `overrides` that move `gotify` to `got` 11.8.6 and `dbus-ts` to `xml2js` 0.6.2. Still open: `zod` 3 inside `@foxxmd/chromecast-client` (needs a new release of that package) and `uuid` in `kodi-api`'s dependencies, which only use v1/v4 and not the code path the advisory covers.
 
 **What hasn't changed:** configuration, the database and everything else. Switching between this fork and the official image works in either direction.
 
