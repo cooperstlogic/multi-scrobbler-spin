@@ -107,6 +107,8 @@ export const initServer = async (args: ServerArgs, opts: ServerOptions = {}): Pr
 
         let optionalAuthMiddleware: RequestHandler | undefined;
         const hiddenFromWeb: string[] = [];
+        // same Secure setting as the auth cookies (SECURE_COOKIES, or on when BASE_URL is https)
+        let secureCookies = false;
         if(!root.get('disableWeb')) {
             const authLogger = childLogger(logger, 'Auth');
             const db = await root.items.db();
@@ -147,6 +149,7 @@ export const initServer = async (args: ServerArgs, opts: ServerOptions = {}): Pr
                 // the login form does not prefill the username once secured, this is the only place to recover a forgotten one
                 authLogger.info(`Dashboard and API are secured. Admin username: '${redactString((await ensureOwner(db)).username ?? 'null', 3, {replaceFrom: 'end'})}' (forgot the password? Use ADMIN_RESET_PW)`);
             }
+            secureCookies = authSettings.secureCookies;
             authLogger.verbose(`Auth mode: ${authSettings.mode} | Allowed Hosts: ${authSettings.allowedHosts.join(', ')} | Secure Cookies: ${authSettings.secureCookies ? 'Yes' : 'No'} | Trust Proxy: ${authSettings.trustProxy ? 'Yes' : 'No'} | Session Expires: ${authSettings.sessionExpiresIn}s`);
         }
 
@@ -161,7 +164,7 @@ export const initServer = async (args: ServerArgs, opts: ServerOptions = {}): Pr
         //app.use(express.static(buildDir));
 
         // only holds dashboard log view preferences, in memory, so a per-process random secret is enough
-        apiRouter.use(session({secret: randomBytes(32).toString('hex'), resave: false, saveUninitialized: false}));
+        apiRouter.use(session({secret: randomBytes(32).toString('hex'), resave: false, saveUninitialized: false, cookie: {httpOnly: true, sameSite: 'lax', secure: secureCookies}}));
 
         if(root.get('disableWeb')) {
             logger.warn('API and Dashboard have been DISABLED. Note that any ingress sources (Webscrobbler, Listenbrainz/Lastfm Endpoint Sources, etc...) will be unusable');

@@ -405,7 +405,7 @@ export default class JellyfinApiSource extends MemoryPositionalSource {
             }
             play.meta.url = {
                 ...(play.meta?.url || {}),
-                web: this.replaceUrlIfNeeded(u.toString().replace('%23', '#'))
+                web: this.replaceUrlIfNeeded(u.toString().replaceAll('%23', '#'))
             }
         }
 

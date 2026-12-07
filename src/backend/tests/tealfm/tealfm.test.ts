@@ -63,12 +63,12 @@ describe('#tealfm Record to Play', function() {
     });
 
     it('Parses production namespace records', function() {
-        const [legacyRecord] = generateTealPlayRecord();
+        // generateTealPlayRecord already makes production (fm.teal.feed.play) records
+        const [record] = generateTealPlayRecord();
         const productionRecord = {
-            ...legacyRecord,
-            uri: legacyRecord.uri.replace('fm.teal.feed.play', 'fm.teal.feed.play'),
+            ...record,
             value: {
-                ...legacyRecord.value,
+                ...record.value,
                 $type: 'fm.teal.feed.play' as const,
                 musicServiceUri: 'https://spotify.com' as `${string}:${string}`,
                 originUri: 'https://example.com/track' as `${string}:${string}`
