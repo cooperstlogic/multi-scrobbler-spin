@@ -11,9 +11,10 @@ Spotify's recently-played history stamps each play when it ended and counts any 
 
 One fix, on the `spin` branch. For a Spotify history play that the regular comparison didn't match, it's a duplicate when:
 
-- **Resumed after a long pause:** the play before it is the same track, was tracked live, stopped part way, and the history hasn't reported it yet.
-- **Restart or replay fragment:** it ended less than the scrobble threshold (half the track, at most 4 minutes) after the previous play of the same track.
+- **Resumed after a long pause:** the play before it is the same track, was tracked live, stopped more than 15 seconds before the end, and no history play after that live play's window has reported it yet. (A paused listen can leave a fragment inside the window, about 9 minutes into the pause; that one doesn't count as the end.)
+- **Restart or replay fragment:** it ended less than the scrobble threshold (half the track, at most 4 minutes) after the previous play of the same track, counting history plays already duped.
 - **Fragment before a restart:** the same track is still playing and started before this history play ended.
+- **First part of a resumed listen** (since `0.21.4-spin.5`): the next live play is the same track and was first seen 30 seconds or more into it, so this history play is the part heard before a pause or a move to another device.
 
 A real back-to-back replay still counts. The rules are in [`src/backend/utils/HistoryPlayDupes.ts`](src/backend/utils/HistoryPlayDupes.ts), with tests built from real plays in [`src/backend/tests/spotify/historyPlayDupes.test.ts`](src/backend/tests/spotify/historyPlayDupes.test.ts). Duped plays show the rule that matched in their events on the dashboard.
 
